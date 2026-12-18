@@ -112,12 +112,13 @@ def game_status():
         return False, "请还原游戏窗口"
     r = wintypes.RECT()
     u.GetClientRect(h, ctypes.byref(r))
-    return (r.right, r.bottom) == (1920, 1080), f"{r.right} × {r.bottom}"
+    import capture
+    return (r.right, r.bottom) in capture.SIZES, f"{r.right} × {r.bottom}"
 
 
 def clicker_up():
     try:
-        with socket.create_connection(("127.0.0.1", 47321), timeout=0.18) as s:
+        with socket.create_connection(("127.0.0.1", 47324), timeout=0.18) as s:
             s.sendall(b'{"op":"ping"}')
             return bool(json.loads(s.recv(4096)).get("ok"))
     except (ValueError, OSError):
@@ -377,7 +378,7 @@ class App(tk.Tk):
         self.pending = 0
         self.restart_timer = None
         self.first = True
-        self.mode = tk.StringVar(value="daily")
+        self.mode = tk.StringVar(value="peak")
         self.enhanced = tk.BooleanVar(value=True)
         self.rewards = tk.BooleanVar(value=True)
         self.log_key = None
@@ -543,7 +544,7 @@ class App(tk.Tk):
             self.log.tag_configure(c, foreground=c)
         self.toast_label = label(self, "", 14, BG, True)
         self.toast_label.config(bg=GOLD, padx=14, pady=10)
-        self.show("card")
+        self.show("coffee")
         self.tick()
         if self.demo:
             self.title("SilverPalace 自动助手 · 只读预览")
@@ -632,7 +633,7 @@ class App(tk.Tk):
 
         ok, desc = game_status()
         info = (
-            "游戏窗口    " + desc + ("   ✓" if ok else "   ·  游戏画面需为 1920 × 1080")
+            "游戏窗口    " + desc + ("   ✓" if ok else "   ·  游戏画面需为 3840 × 2160 或 1920 × 1080")
         )
         info += "\n点击助手    " + (
             "已连接" if self.link else "开始竞秘时请求管理员权限"
@@ -732,7 +733,7 @@ class App(tk.Tk):
         ok, desc = game_status()
         if not ok or not self.valid:
             self.note("没有启动：" + ("程序所在文件夹不能写入，请解压到桌面或 D 盘等普通文件夹"
-                                    if ok else f"游戏窗口 {desc}，需要中文版游戏、画面 1920 × 1080"), self.page != "card")
+                                    if ok else f"游戏窗口 {desc}，需要中文版游戏、画面 3840 × 2160 或 1920 × 1080"), self.page != "card")
             return self.inspect()
         self.started, self.started_at = time.time(), time.strftime("%H:%M:%S")
         self.busy = True
@@ -801,14 +802,14 @@ class App(tk.Tk):
         else:
             why = self.crash_text("clicker")
             self.note("启动失败：点击助手 18 秒没有响应。"
-                      + (f"原因：{why}" if why else "可能被杀毒软件拦截，或本机端口 47321 被占用。请把本程序加入杀毒软件信任后重试。"))
+                      + (f"原因：{why}" if why else "可能被杀毒软件拦截，或本机端口 47324 被占用。请把本程序加入杀毒软件信任后重试。"))
         self.busy = False
         self.refresh()
 
     def launch_card(self):
         ok, desc = game_status()
         if not ok:
-            return self.note(f"没有启动：游戏窗口 {desc}，需要画面 1920 × 1080 且不能最小化")
+            return self.note(f"没有启动：游戏窗口 {desc}，需要画面 3840 × 2160 或 1920 × 1080 且不能最小化")
         if self.card_active() or coffee_running():
             return self.note("没有启动：已有任务在运行，请先停止")
         args = sub("card") + (["--rewards"] if self.rewards.get() else [])
@@ -911,7 +912,7 @@ class App(tk.Tk):
                 else (
                     "运行时请勿移动鼠标或最小化游戏"
                     if ready
-                    else "请打开中文版游戏，游戏画面分辨率设为 1920 × 1080"
+                    else "请打开中文版游戏，游戏画面分辨率设为 3840 × 2160 或 1920 × 1080"
                 )
             )
         )

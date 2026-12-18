@@ -30,17 +30,23 @@ def bg_shot(path):
     # Ask the elevated clicker for a PrintWindow capture: works while other windows cover the game.
     import json, os, socket
     try:
-        s = socket.create_connection(('127.0.0.1', 47321), timeout=5)
+        s = socket.create_connection(('127.0.0.1', 47324), timeout=5)
         with s, s.makefile('rb') as stream:
             s.sendall(json.dumps({'op':'frame'}).encode())
-            data = stream.read(12000000)
+            data = stream.read(34000000)
         if not data.startswith(b'\x89PNG') or data[-8:-4] != b'IEND': return False
         with open(path,'wb') as out: out.write(data)
         return True
     except Exception:
         return False
 
-SIZE = (1920, 1080)  # every crop and click coordinate is native 1920x1080 client px; never rescale
+SIZE = (1920, 1080)  # recognition and command coordinates
+SIZES = (SIZE, (3840, 2160))
+
+def screen_point(box, x, y):
+    return (box["left"] + round(x * box["width"] / SIZE[0]),
+            box["top"] + round(y * box["height"] / SIZE[1]))
+
 SIZE_ERR = '分辨率异常'  # campaign.py stops at once on this prefix instead of retrying
 
 def grab(path='shot.png', retries=3):
@@ -52,14 +58,30 @@ def grab(path='shot.png', retries=3):
         h = find_window()
         if u.IsIconic(h): raise SystemExit('游戏窗口被最小化了')
         box = client_rect(h); size = (box['width'], box['height'])
-        if size != SIZE: continue
+        if size not in SIZES: continue
+        expected = size
+        if size != SIZE and u.GetForegroundWindow() == h:
+            with mss.mss() as s:
+                img = s.grab(box)
+            if u.GetForegroundWindow() != h or client_rect(h) != box: continue
+            frame = Image.frombytes("RGB", img.size, img.bgra, "raw", "BGRX")
+            if frame.getbbox() is not None:
+                frame.resize(SIZE, Image.Resampling.BOX).save(path, format="PNG", compress_level=1)
+                return path, box
         if not bg_shot(path):
+            if size != SIZE: continue
             with mss.mss() as s:
                 img = s.grab(box)
                 mss.tools.to_png(img.rgb, img.size, output=path)
-        with Image.open(path) as im: size = im.size  # PrintWindow sizes the frame at its own moment
-        if size == SIZE: return path, box
-    raise SystemExit(f'{SIZE_ERR}：游戏画面是 {size[0]}×{size[1]}，需要 1920×1080')
+        with Image.open(path) as im:
+            size = im.size
+            if size != expected: continue
+            if size == SIZE: return path, box
+            if im.getbbox() is None: continue
+            normalized = im.resize(SIZE, Image.Resampling.BOX)
+        normalized.save(path, format="PNG", compress_level=1)
+        return path, box
+    raise SystemExit(f'{SIZE_ERR}：游戏画面是 {size[0]}×{size[1]}，需要 3840×2160 或 1920×1080，若尺寸正确请保持游戏在前台或使用无边框全屏')
 
 if __name__ == '__main__':
     print(grab(sys.argv[1] if len(sys.argv) > 1 else 'shot.png'))

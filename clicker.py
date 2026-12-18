@@ -1,4 +1,4 @@
-"""Elevated click helper for SilverPalace. Listens on 127.0.0.1:47321 only.
+"""Elevated click helper for SilverPalace. Listens on 127.0.0.1:47324 only.
 Accepts one JSON per connection: {"op":"click","x":cx,"y":cy} (game client px),
 {"op":"drag","x":..,"y":..,"x2":..,"y2":..}, {"op":"ping"}, {"op":"quit"}.
 Acts only while the SilverPalace window is in the foreground. Logs to clicker.log."""
@@ -95,7 +95,7 @@ def shot(h):
         from PIL import ImageDraw
 
         im = im.copy()
-        ImageDraw.Draw(im).rectangle((0, H - 45, 420, H), fill=(0, 0, 0))  # UID corner
+        ImageDraw.Draw(im).rectangle((0, H - round(H / 24), round(W * 420 / 1920), H), fill=(0, 0, 0))  # UID corner
         buf = io.BytesIO()
         im.save(buf, format="PNG", compress_level=1)
         return dict(ok=True, data=buf.getvalue())
@@ -182,15 +182,12 @@ def handle(cmd):
             return dict(ok=False, err="游戏不在前台，切换失败，未操作")
     if op == "focus":
         return dict(ok=True, fg=True)
-    if op not in ("click", "move", "drag") or (box["width"], box["height"]) != (
-        1920,
-        1080,
-    ):
+    if op not in ("click", "move", "drag") or (box["width"], box["height"]) not in capture.SIZES:
         return dict(ok=False, err="invalid mode or game size")
     for suffix in (("", "2") if op == "drag" else ("",)):
         if not (0 <= cmd["x" + suffix] < 1920 and 0 <= cmd["y" + suffix] < 1080):
             return dict(ok=False, err="outside game")
-    sx, sy = box["left"] + cmd["x"], box["top"] + cmd["y"]
+    sx, sy = capture.screen_point(box, cmd["x"], cmd["y"])
     n = (
         move_to(sx, sy) or move_to(sx, sy) or move_to(sx, sy)
     )  # the user's hand may nudge the mouse: try 3 times
@@ -204,7 +201,7 @@ def handle(cmd):
         time.sleep(0.06)
         n += send(0x4)
     elif op == "drag":
-        ex, ey = box["left"] + cmd["x2"], box["top"] + cmd["y2"]
+        ex, ey = capture.screen_point(box, cmd["x2"], cmd["y2"])
         time.sleep(0.08)
         n += send(0x2)
         for k in range(1, 13):
@@ -228,7 +225,7 @@ def main():
         u.DestroyWindow(dummy)
     s = socket.socket()
     s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    s.bind(("127.0.0.1", 47321))
+    s.bind(("127.0.0.1", 47324))
     s.listen(1)
     try:
         if os.path.getsize(LOG) > 2_000_000:

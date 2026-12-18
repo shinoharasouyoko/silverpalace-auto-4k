@@ -10,7 +10,7 @@ from PIL import ImageGrab
 ROOT = Path(__file__).resolve().parent
 os.chdir(ROOT)
 u = c.windll.user32
-u.SetProcessDPIAware()
+u.SetProcessDpiAwarenessContext(c.c_void_p(-4))
 cv2.setNumThreads(2)
 with np.load("ui.npz", allow_pickle=False) as data:
     UI = dict(data)
@@ -51,11 +51,12 @@ def screen():
     r = w.RECT()
     u.GetClientRect(h, c.byref(r))
     W, H = r.right, r.bottom
-    if abs(W / H - 16 / 9) > 0.01:
+    if not H or abs(W / H - 16 / 9) > 0.01:
         raise SystemExit("请使用 16:9 游戏窗口")
     a = np.asarray(ImageGrab.grab((x, y, x + W, y + H), all_screens=True))
     check()
-    return cv2.resize(cv2.cvtColor(a, cv2.COLOR_RGB2BGR), (1920, 1080))
+    if not a.any(): raise SystemExit("全屏截图为空，请切换无边框全屏")
+    return cv2.resize(cv2.cvtColor(a, cv2.COLOR_RGB2BGR), (1920, 1080), interpolation=cv2.INTER_AREA)
 
 
 def click(x, y):
@@ -81,7 +82,18 @@ def match(a, k):
     x, y = UI[k + "xy"]
     t = UI[k]
     H, W = t.shape[:2]
-    return cv2.matchTemplate(a[y - 5 : y + H + 5, x - 10 : x + W + 10], t, 5).max()
+    region = a[y - 5 : y + H + 5, x - 10 : x + W + 10]
+    score = cv2.matchTemplate(region, t, 5).max()
+    if k != "two" or score >= 0.90:
+        return score
+    # 4K downsampling changes thin strokes. Check both shapes at the same offset.
+    def smooth(im):
+        return cv2.GaussianBlur(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), (0, 0), 1.0)
+    def part(left, right):
+        return cv2.matchTemplate(smooth(region[:, left:right+20]),
+                                 smooth(t[:, left:right]), cv2.TM_CCOEFF_NORMED)
+    joint = np.minimum(part(10, 39), part(39, 57)).max()
+    return float(joint) if joint >= 0.93 else score
 
 
 def levels(a):
