@@ -74,6 +74,28 @@ def ocr_once(path, lang='zh-Hans-CN'):
     if not txt: raise RuntimeError(out.stderr.decode('gbk', 'replace'))
     return json.loads(txt)
 
+def recover_shop_button(lines, path, box):
+    """Retry OCR on the same frame when subtitles overlap the shop footer."""
+    words = [l['t'].replace(' ', '') for l in lines]
+    if '桌边服务' not in words or not any('购买' in t for t in words):
+        return
+    if any(t in ''.join(words) for t in ('确认','领取','补充','取消')):
+        return
+    if any(t == '下一回合' and abs(l['cx']-1203)<25 and abs(l['cy']-967)<20
+           for t,l in zip(words, lines)):
+        return
+    import cv2, numpy as np
+    gray = cv2.imdecode(np.fromfile(path, np.uint8), cv2.IMREAD_GRAYSCALE)
+    if gray is None or gray.shape != (1080,1920):
+        return
+    crop = cv2.resize(gray[944:990,1125:1285], None, fx=3, fy=3)
+    with tempfile.TemporaryDirectory() as tmp:
+        target = os.path.join(tmp, 'next.png')
+        cv2.imencode('.png',crop)[1].tofile(target)
+        if any(l['t'].replace(' ','') == '下一回合' for l in ocr(target)):
+            x,y = capture.screen_point(box,1203,967)
+            lines.append(dict(t='下一回合',cx=1203,cy=967,fx=round(x/SCALE),fy=round(y/SCALE)))
+
 def look(region=None):
     path, box = capture.grab(SHOT)
     if region:
@@ -99,6 +121,7 @@ def look(region=None):
         if 'UID' in l['t'].upper() or (cx < 420 and cy > 1035): continue  # account id corner: never read or log it
         lines.append(dict(t=clean(l['t']), cx=int(cx), cy=int(cy),
                           fx=round(capture.screen_point(box, cx, cy)[0] / SCALE), fy=round(capture.screen_point(box, cx, cy)[1] / SCALE)))
+    if not region: recover_shop_button(lines, path, box)
     return lines, box
 
 if __name__ == '__main__':

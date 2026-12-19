@@ -22,3 +22,14 @@ def test_4k_frame(tmp_path):
         path,_=capture.grab(tmp_path/"test.png")
         with Image.open(path) as im:
             assert im.size==(1920,1080) and im.getpixel((960,540))==(255,255,255)
+
+def test_shop_subtitles(tmp_path):
+    import look
+    path=tmp_path/'shop.png'
+    Image.new('L',(1920,1080),180).save(path)
+    box=dict(left=0,top=0,width=3840,height=2160)
+    for label,dialog,expected in [('下一回合',False,True),('下回合',False,False),('下一回合',True,False)]:
+        lines=[dict(t=t,cx=0,cy=0) for t in ['桌边服务','购买']+(['确认'] if dialog else [])]
+        with patch.object(look,'ocr',return_value=[dict(t=label)]):
+            look.recover_shop_button(lines,path,box)
+        assert any(l['t']=='下一回合' and (l['cx'],l['cy'])==(1203,967) for l in lines)==expected
