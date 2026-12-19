@@ -4,7 +4,7 @@ so logs, progress and settings persist (a plain onefile build would lose them in
 import ctypes, os, shutil, subprocess, sys, zipfile
 from pathlib import Path
 
-VER = '1.0.17.7'
+VER = '1.0.17.8'
 home = Path(os.environ.get('LOCALAPPDATA') or Path.home()) / 'SilverPalace'
 base = home / VER
 exe = base / 'SilverPalace' / 'SilverPalace.exe'
@@ -29,3 +29,4 @@ try:
     subprocess.Popen([str(exe)] + sys.argv[1:], cwd=str(exe.parent))
 except Exception as e:
     box(f'启动失败：{e}\n\n请检查 {base} 的写入权限。', 0x10)
+

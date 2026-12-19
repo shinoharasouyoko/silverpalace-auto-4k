@@ -69,7 +69,14 @@ def suit(a, l, t):
     reg = a[t + 50:t + 135, l + 12:l + 98]
     hsv = cv2.cvtColor(reg, cv2.COLOR_RGB2HSV)
     m = (hsv[..., 1] > 90) & (hsv[..., 2] > 60)
-    if m.sum() < 40: return '?', 0
+    if m.sum() < 40:
+        # The 4K feather is muted teal. Require a large, coherent teal icon.
+        hue, sat, val = cv2.split(hsv)
+        colored = (sat > 45) & (val > 60)
+        teal = colored & (hue >= 70) & (hue <= 90)
+        if teal.sum() >= 350 and teal.sum() >= .85 * colored.sum():
+            return 'F', round(float(teal.sum() / colored.sum()), 2)
+        return '?', 0
     h = hsv[..., 0][m].astype(int)  # 0..179
     votes = dict(R=((h < 8) | (h > 165)).sum(), M=((h >= 12) & (h <= 32)).sum(),
                  F=((h >= 40) & (h <= 90)).sum(), S=((h >= 95) & (h <= 130)).sum())

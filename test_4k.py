@@ -33,3 +33,13 @@ def test_shop_subtitles(tmp_path):
         with patch.object(look,'ocr',return_value=[dict(t=label)]):
             look.recover_shop_button(lines,path,box)
         assert any(l['t']=='下一回合' and (l['cx'],l['cy'])==(1203,967) for l in lines)==expected
+
+def test_muted_feather():
+    import cv2, numpy as np, recog
+    hsv = np.zeros((150,110,3), dtype=np.uint8)
+    hsv[60:63,20:60]=(82,71,134)
+    assert recog.suit(cv2.cvtColor(hsv,cv2.COLOR_HSV2RGB),0,0)==('?',0)
+    hsv[60:90,20:60]=(82,71,134)
+    assert recog.suit(cv2.cvtColor(hsv,cv2.COLOR_HSV2RGB),0,0)==('F',1)
+    hsv[60:90,20:60]=(110,71,134)
+    assert recog.suit(cv2.cvtColor(hsv,cv2.COLOR_HSV2RGB),0,0)==('?',0)
