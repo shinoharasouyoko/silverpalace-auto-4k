@@ -178,6 +178,36 @@ def read_hand(a):
                         selected=bool(base - t > 15)))
     return res
 
+def track_selection(frame, reference, before):
+    """Track each original corner at the two stable positions, independent of intent."""
+    if frame.shape != reference.shape or frame.shape[:2] != GLYPH_FRAME or not before:
+        return None
+    selected = set()
+    for i, card in enumerate(before, 1):
+        x, y = card['x'] - CW // 2, card['y'] - 90
+        if card['selected'] or x < 20 or y < 80 or y+135 > frame.shape[0] or x+98 > frame.shape[1]:
+            return None
+        corner = reference[y+4:y+42,x+4:x+36]
+        if corner.std() < 20:
+            return None
+        hits = []
+        for raised, top, scale in ((False,y,1.),(True,y-66,1.14)):
+            patch = cv2.resize(corner,None,fx=scale,fy=scale)
+            area = frame[top-5:top+56,x-18:x+54]
+            score = cv2.matchTemplate(area,patch,cv2.TM_CCOEFF_NORMED).max()
+            if score >= .90:
+                hits.append((raised,top))
+        if len(hits) != 1:
+            return None
+        raised,top = hits[0]
+        symbol,confidence = suit(frame,x,top)
+        if confidence < .6 or symbol != card['card'][-1]:
+            return None
+        if raised:
+            selected.add(i)
+    return selected
+
+
 def checked_selection(a, current, before, *, tpls=None):
     """Verify vertical movement against the confirmed hand, never the desired move.
 

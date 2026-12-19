@@ -25,6 +25,22 @@ class HandLayoutTests(unittest.TestCase):
             frame[y+60:y+95, x+35:x+65] = (180, 20, 20)
         return frame, ranks
 
+    def test_raised_corners_keep_original_slots(self):
+        import cv2
+        frame,_ = self.make_frame(8)
+        hand = recog.read_hand(frame)
+        moved = frame.copy()
+        wanted = {1,3,5,7,8}
+        for i in wanted:
+            c = hand[i-1]
+            x, y = c['x']-recog.CW//2, c['y']-90
+            moved[y-66:y+100,x:x+110] = 245
+            moved[y-62:y-19,x-4:x+32] = cv2.resize(frame[y+4:y+42,x+4:x+36],(36,43))
+            moved[y:y+30,x+35:x+65] = (180,20,20)
+        self.assertEqual(recog.track_selection(moved,frame,hand),wanted)
+        moved[y-62:y-19,x-4:x+32] = 245
+        self.assertIsNone(recog.track_selection(moved,frame,hand))
+
     def check_layout(self, n, raised=()):
         frame, ranks = self.make_frame(n, raised)
         cards = recog.read_hand(frame)

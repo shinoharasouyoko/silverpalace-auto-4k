@@ -117,12 +117,12 @@ def hand(st,ls):
     check_action(action,idx,len(cards),st["disc"])
     log(rnd,me,'/',opp,'出弃',st['plays'],st['disc'],' '.join(cards),best['牌型'],best['分数'],action,idx)
     check()
-    again=game.hand(False)[1]
+    reference,again=game.hand(False)
     if (not confident(again,len(cards)) or any(c['selected'] for c in again)
             or [c['card'] for c in again]!=cards):
         raise SystemExit('手牌变化')
     st['selecting']=True;save(st)
-    game.select(idx, before=again)
+    game.select(idx, before=again, reference=reference)
     st.pop('selecting')
     if action=='play':
         click(*game.PLAY_BTN,.2)

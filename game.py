@@ -50,7 +50,7 @@ def cmd_look():
             print('建议', r['位置'], r['牌型'], f"{r['传闻']}x{r['可信度']}={r['分数']}")
     json.dump(h, open(os.path.join(tempfile.gettempdir(), 'sp_hand.json'), 'w'))
 
-def select(idx, before=None):
+def select(idx, before=None, reference=None):
     """Wait for a stable selection before toggling again, including after the final click."""
     desired=set(idx)
     tpls = recog.templates() if before is not None else None
@@ -58,6 +58,10 @@ def select(idx, before=None):
     def scan():
         frame, cards = hand(stable=False)
         if before is not None:
+            if reference is not None and len(cards) == len(before):
+                tracked = recog.track_selection(frame, reference, before)
+                if tracked is not None:
+                    return before, tracked
             return cards, recog.checked_selection(frame, cards, before, tpls=tpls)
         return cards, {i+1 for i,c in enumerate(cards) if c['selected']}
 
