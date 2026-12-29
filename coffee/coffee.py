@@ -44,6 +44,16 @@ def check():
 
 
 def screen():
+    # A brief overlay can take focus during the transition. Only resume by
+    # capturing a fresh frame. click() still checks focus before every input.
+    if u.GetForegroundWindow() != h or u.IsIconic(h):
+        log("等待游戏回到前台，F8 停止")
+        deadline = time.monotonic() + 12
+        while u.GetForegroundWindow() != h or u.IsIconic(h):
+            check_stop()
+            if time.monotonic() >= deadline:
+                raise SystemExit("游戏失去焦点超过 12 秒，已停止")
+            time.sleep(0.15)
     check()
     p = w.POINT()
     u.ClientToScreen(h, c.byref(p))
@@ -94,6 +104,10 @@ def match(a, k):
                                  smooth(t[:, left:right]), cv2.TM_CCOEFF_NORMED)
     joint = np.minimum(part(10, 39), part(39, 57)).max()
     return float(joint) if joint >= 0.93 else score
+
+
+def peak_summary(a):
+    return match(a, "done") > 0.8 and (match(a, "rating") > 0.8 or match(a, "blank") > 0.82)
 
 
 def levels(a):
@@ -309,17 +323,18 @@ def run():
                 raise SystemExit("体力不足（弹出空闲行程补充，已点取消），已停止。" + summary)
         if peak:
             on_menu = match(a, "peak") > 0.85 and match(a, "peakstart") > 0.85
-            if match(a, "done") > 0.8 and match(a, "rating") > 0.8:
+            if peak_summary(a):
                 # 「营业完成」：显示经营评分，点击空白处继续
                 time.sleep(0.6)
                 a = screen()
-                if match(a, "done") < 0.8:
+                if not peak_summary(a):
                     continue
                 if stage != "after":
+                    rounds = max(1, rounds)
                     finished += 1
                     save(a, "peak_done")
                     log("营业完成，第", rounds, "局")
-                click(960, 860)
+                click(960, 1002)
                 stage = "after"
                 planned.clear()
                 last = time.monotonic()

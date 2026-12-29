@@ -57,6 +57,13 @@ class CoffeeLoopTests(unittest.TestCase):
         self.assertEqual(self.simulate("peak", pages, "共领奖 1800 次"),
                          [(1298, 988), (1213, 988)] * 1800)
 
+    def test_peak_score_prompt_claim_and_replay(self):
+        summary = {"done", "blank"}
+        pages = [summary, summary, {"claim3"}, {"claim3"}, {"exit", "again"}, {"exit", "again"}]
+        pages += [{"claim3", "red"}] * 2
+        self.assertEqual(self.simulate("peak", pages, "共领奖 1 次"),
+                         [(960, 1002), (1298, 988), (1213, 988)])
+
     def test_fast_replay_then_red_cost(self):
         pages = [{"daily", "start"}] * 3 + [{"claim3"}] * 2
         pages += [{"exit", "again"}] * 2 + [{"claim3", "red"}] * 2
